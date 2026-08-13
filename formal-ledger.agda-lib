@@ -5,6 +5,7 @@ depend:
   standard-library-meta
   abstract-set-theory
   iog-prelude
+  agda2hs
 include:
   src
   src-lib-exts

@@ -95,12 +95,24 @@ let
     ];
   };
 
+  agda2hs = our-agda.mkDerivation {
+   # inherit (locales) LANG LC_ALL LOCALE_ARCHIVE;
+    pname = "agda2hs";
+    version = "1.3";
+    src = sources.agda2hs;
+    meta = { };
+    libraryFile = "agda2hs.agda-lib";
+   # everythingFile = "standard-library-classes.agda";
+    buildInputs = [ ];
+  };
+
   agda-package-set = [
     agda-stdlib
     agda-stdlib-classes
     agda-stdlib-meta
     agda-sets
     iog-agda-prelude
+    agda2hs
   ];
 
   agdaWithPackages = our-agda.agda.withPackages agda-package-set;

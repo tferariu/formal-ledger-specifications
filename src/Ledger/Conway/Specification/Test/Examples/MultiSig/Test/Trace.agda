@@ -92,7 +92,7 @@ addSigTrace = openContract 6 5 800000000000 6
               ∷ propose 7 5 100000000000 2 4
               ∷ addSig 8 5
               ∷ addSig 9 2
-              ∷ pay 10 5 
+              ∷ pay 10 2 
               ∷ []
 
 failingTrace : List Tx'

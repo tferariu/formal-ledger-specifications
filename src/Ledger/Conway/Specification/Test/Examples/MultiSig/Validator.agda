@@ -111,6 +111,11 @@ compareScriptValues : {ℓ : Level}{r : REL ℕ ℕ ℓ} → Decidable r → May
 compareScriptValues r (just ov) (just nv) = ⌊ r ov nv ⌋
 compareScriptValues r _ _ = false
 
+
+checkPayment : PubKeyHash -> Value -> ScriptContext -> Bool
+checkPayment pkh v (txinfo , _) = any (λ { (fst , val , snd) → v == val}) ((filter (λ { (fst , snd) → matchIx? pkh fst}) (map proj₂ (STxInfo.txouts txinfo))))
+
+
 open import Relation.Nullary.Decidable
 
 -- I think the signatories should just contain the signature
@@ -121,9 +126,22 @@ checkSigned ph (txinfo , _) = ⌊ (ph ∈? (STxInfo.vkey txinfo)) ⌋
 query : PubKeyHash → List PubKeyHash → Bool
 query ph xs = any (λ k →  ⌊ ph ≟ k ⌋) xs
 
-checkPayment : PubKeyHash -> Value -> ScriptContext -> Bool
-checkPayment pkh v ctx = ⌊ totalOuts ctx pkh ≟ (_+_ {{addValue}} (totalIns ctx pkh) v) ⌋
+--checkPayment : PubKeyHash -> Value -> ScriptContext -> Bool
+--checkPayment pkh v ctx = ⌊ totalOuts ctx pkh ≟ (_+_ {{addValue}} ((totalIns ctx pkh)) v) ⌋
 
+
+{-
+balanceSTxOut : List STxOut → Value
+balanceSTxOut txout = foldr (_+_ {{addValue}}) 0 (map (λ {(_ , v , _) → v}) txout)
+totalOuts : ScriptContext → PubKeyHash → Value
+totalOuts (txinfo , _) ph  = balanceSTxOut (filter (λ { (fst , snd) → matchIx? ph fst}) (map proj₂ (STxInfo.txouts txinfo)))
+
+checkPayment :: PaymentPubKeyHash -> Value -> ScriptContext -> Bool
+checkPayment pkh v ctx = case filter
+  (\i -> (txOutAddress i == (pubKeyHashAddress (unPaymentPubKeyHash pkh))))
+  (txInfoOutputs (scriptContextTxInfo ctx)) of
+  os -> any (\o -> txOutValue o == v) os
+-}
 expired : ℕ -> ScriptContext -> Bool
 expired slot (txinfo , _) = maybe (λ deadline →  ⌊ slot >? deadline ⌋)
                                      false

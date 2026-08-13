@@ -23,6 +23,18 @@
         "url": "https://github.com/agda/agda-stdlib/archive/v2.3.tar.gz",
         "url_template": "https://github.com/<owner>/<repo>/archive/<rev>.tar.gz"
     },
+    "agda2hs": {
+        "branch": "master",
+        "description": "Compiling Agda code to readable Haskell",
+        "homepage": "https://agda.github.io/agda2hs/",
+        "owner": "agda",
+        "repo": "agda2hs",
+        "rev": "v1.3",
+        "sha256": "0cqbyw4krbqgzg8v2xw0x0jlg37s9rz24mci1hw8z8dpsxcng1rs",
+        "type": "tarball",
+        "url": "https://github.com/agda/agda2hs/archive/v1.3.tar.gz",
+        "url_template": "https://github.com/<owner>/<repo>/archive/<rev>.tar.gz"
+    },
     "agda-stdlib-classes": {
         "branch": "master",
         "description": "Extension of Agda's standard library to accommodate a more typeclass-friendly interface.",

@@ -28,23 +28,23 @@ module _ (Policies : Vec PolicyId n) where
     where
       module go where
         Value : Type
-        Value = Coin × Vec Quantity n
+        Value = Coin × Coin -- Vec Quantity n
 
         Value-CommutativeMonoid : CommutativeMonoid 0ℓ 0ℓ Value
-        Value-CommutativeMonoid = Conversion.fromBundle (commutativeMonoid +-0-commutativeMonoid Vec-commutativeMonoid)
+        Value-CommutativeMonoid = Conversion.fromBundle (commutativeMonoid +-0-commutativeMonoid +-0-commutativeMonoid)  --)Vec-commutativeMonoid)
 
         coin : Value → Coin
         coin = proj₁
   
         inject : Coin → Value
-        inject c = c , Vec.replicate n 0
+        inject c = c , 0
   
         policies                   = λ _ → fromList (toList Policies)
         size                       = λ _ → 1 + n
-        _≤ᵗ_                       = Product.Pointwise _≤_ (Vec.Pointwise _≤_)
+        _≤ᵗ_                       = Product.Pointwise _≤_ _≤_ --Product.Pointwise _≤_ (Vec.Pointwise _≤_)
 
         coin∘inject≗id             = λ _ → refl
         coinIsMonoidHomomorphism   = Monoid-Export.proj₁ {refl = refl}
 
         Dec-≤ᵗ : _≤ᵗ_ ⁇²
-        Dec-≤ᵗ {(c₁ , v₁)} {(c₂ , v₂)} = Dec-× ⦃ ℕ-Dec-≤ ⦄ ⦃ ⁇ Vec.decidable dec² v₁ v₂ ⦄
+        Dec-≤ᵗ {(c₁ , v₁)} {(c₂ , v₂)} = Dec-× ⦃ ℕ-Dec-≤ ⦄ ⦃ ℕ-Dec-≤ ⦄ --Dec-× ⦃ ℕ-Dec-≤ ⦄ ⦃ ⁇ Vec.decidable dec² v₁ v₂ ⦄
