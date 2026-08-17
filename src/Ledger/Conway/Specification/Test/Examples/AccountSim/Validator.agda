@@ -38,6 +38,9 @@ open Implementation
 open import Ledger.Conway.Specification.Utxo.Properties SVTransactionStructure SVAbstractFunctions
 open import Ledger.Conway.Specification.Utxow.Properties SVTransactionStructure SVAbstractFunctions
 
+--Datum = Label
+--Redeemer = Input
+
 
 emptyValue : Value
 emptyValue = 0

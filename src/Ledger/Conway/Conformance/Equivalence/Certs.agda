@@ -199,6 +199,7 @@ instance
   CERTS'ToConf .convⁱ deposits (BS-base Id-nop) = BS-base Id-nop
   CERTS'ToConf .convⁱ deposits (BS-ind r rs)    = BS-ind (deposits ⊢conv r) (updateCertDeps deposits ⊢conv rs)
 
+{-
   CERTSToConf : ∀ {Γ s dcerts s'} (let open L.CertEnv Γ)
               → CertDeps* pp dcerts
                 ⊢ Γ L.⊢ s ⇀⦇ dcerts ,CERTS⦈ s' ⭆ⁱ λ deposits _ →
@@ -206,7 +207,7 @@ instance
                         (getCertDeps* (updateCertDeps* dcerts deposits) ⊢conv s')
   CERTSToConf .convⁱ deposits (RTC (base , step)) =
     RTC (getCertDeps* deposits ⊢conv base , deposits ⊢conv step)
-
+-}
 -- Converting form Conformance is easier since the deposit tracking disappears.
 instance
   DELEGFromConf : ∀ {Γ s dcert s'}
@@ -243,7 +244,9 @@ instance
   CERTS'FromConf .convⁱ _ (BS-base Id-nop) = BS-base Id-nop
   CERTS'FromConf .convⁱ _ (BS-ind r rs) = BS-ind (conv r) (conv rs)
 
+{-
   CERTSFromConf : ∀ {Γ s dcerts s'}
                 → Γ C.⊢ s ⇀⦇ dcerts ,CERTS⦈ s' ⭆
                   Γ L.⊢ conv s ⇀⦇ dcerts ,CERTS⦈ conv s'
   CERTSFromConf .convⁱ _ (RTC (base , step)) = RTC (conv base , conv step)
+-}
