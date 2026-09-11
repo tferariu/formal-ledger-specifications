@@ -4,6 +4,11 @@ module Ledger.Conway.Specification.Test.Examples.AccountSim.Agda2hs.AccountSim w
 
 open import Haskell.Prelude
 
+Placeholder = String
+POSIXTimeRange = Placeholder
+ScriptPurpose = Placeholder
+ThreadToken = Placeholder
+
 Address = Nat
 
 PubKeyHash = Nat
@@ -13,28 +18,37 @@ AssetClass = Nat
 
 Label = List (PubKeyHash × Value)
 
+Datum = (AssetClass × Label)
 
 {-# COMPILE AGDA2HS Label #-}
+{-# COMPILE AGDA2HS Datum #-}
+
 
 record ScriptContext : Set where
     field
-        inputVal      : Maybe Value
-        outputVal     : Maybe Value
-        outputLabel   : Maybe Label
+        inputVal      : Integer
+        outputVal     : Integer
+        outputDatum   : Datum
         signature     : PubKeyHash
         continues     : Bool
+        inputRef      : TxOutRef
+        hasTokenIn    : Bool
+        hasTokenOut   : Bool
+        mint          : Integer
+        tokAssetClass : AssetClass
 open ScriptContext public
 
 
 
-data Input : Set where
-  Open     : PubKeyHash -> Input
-  Close    : PubKeyHash -> Input
-  Withdraw : PubKeyHash -> Value -> Input
-  Deposit  : PubKeyHash -> Value -> Input
-  Transfer : PubKeyHash -> PubKeyHash -> Value -> Input
+data Redeemer : Set where
+  Open     : PubKeyHash -> Redeemer
+  Close    : PubKeyHash -> Redeemer
+  Withdraw : PubKeyHash -> Value -> Redeemer
+  Deposit  : PubKeyHash -> Value -> Redeemer
+  Transfer : PubKeyHash -> PubKeyHash -> Value -> Redeemer
+  Stop     : Redeemer
 
-{-# COMPILE AGDA2HS Input #-}
+{-# COMPILE AGDA2HS Redeemer #-}
 
 
 insert : PubKeyHash -> Value -> Label -> Label
@@ -52,14 +66,19 @@ delete pkh ((x , y) ∷ xs) = if (pkh == x)
 {-# COMPILE AGDA2HS insert #-}
 {-# COMPILE AGDA2HS delete #-}
 
+newDatum : ScriptContext -> Datum
+newDatum ctx = outputDatum ctx
 
-newLabel : ScriptContext -> Maybe Label
-newLabel ctx = outputLabel ctx
+newToken : ScriptContext -> AssetClass
+newToken ctx = fst (outputDatum ctx)
 
-oldValue : ScriptContext -> Maybe Value
+newLabel : ScriptContext -> Label
+newLabel ctx = snd (outputDatum ctx)
+
+oldValue : ScriptContext -> Value
 oldValue ctx = inputVal ctx
 
-newValue : ScriptContext -> Maybe Value
+newValue : ScriptContext -> Value
 newValue ctx = outputVal ctx
 
 geq : Value -> Value -> Bool
@@ -77,6 +96,10 @@ minValue = 2
 checkSigned : PubKeyHash -> ScriptContext -> Bool
 checkSigned pkh ctx = pkh == signature ctx
 
+aux : Maybe Value -> Bool
+aux Nothing = False
+aux (Just _) = True
+
 checkMembership' : PubKeyHash -> Label -> Bool
 checkMembership' pkh lab = case lookup pkh lab of λ where
   Nothing -> False
@@ -90,19 +113,24 @@ checkEmpty : Maybe Value -> Bool
 checkEmpty Nothing = False
 checkEmpty (Just v) = v == emptyValue
 
-checkWithdraw : Maybe Value -> PubKeyHash -> Value -> Label -> ScriptContext -> Bool
-checkWithdraw Nothing _ _ _ _ = False
-checkWithdraw (Just v) pkh val lab ctx = geq val emptyValue && geq v val && (newLabel ctx == Just (insert pkh (v - val) lab))
+checkWithdraw : AssetClass -> Maybe Value -> PubKeyHash -> Value -> Label -> ScriptContext -> Bool
+checkWithdraw tok Nothing _ _ _ _ = False
+checkWithdraw tok (Just v) pkh val lab ctx = geq val emptyValue && geq v val && (newDatum ctx == (tok , insert pkh (v - val) lab))
 
-checkDeposit : Maybe Value -> PubKeyHash -> Value -> Label -> ScriptContext -> Bool
-checkDeposit Nothing _ _ _ _ = False
-checkDeposit (Just v) pkh val lab ctx = geq val emptyValue && (newLabel ctx == Just (insert pkh (v + val) lab))
+checkDeposit : AssetClass -> Maybe Value -> PubKeyHash -> Value -> Label -> ScriptContext -> Bool
+checkDeposit tok Nothing _ _ _ _ = False
+checkDeposit tok (Just v) pkh val lab ctx = geq val emptyValue && (newDatum ctx == (tok , insert pkh (v + val) lab))
 
-checkTransfer : Maybe Value -> Maybe Value -> PubKeyHash -> PubKeyHash -> Value -> Label -> ScriptContext -> Bool
-checkTransfer Nothing _ _ _ _ _ _ = False
-checkTransfer (Just vF) Nothing _ _ _ _ _ = False
-checkTransfer (Just vF) (Just vT) from to val lab ctx = geq val 0 && geq vF val && from /= to &&
-                         newLabel ctx == Just (insert from (vF - val) (insert to (vT + val) lab))
+checkTransfer : AssetClass -> Maybe Value -> Maybe Value -> PubKeyHash -> PubKeyHash -> Value -> Label -> ScriptContext -> Bool
+checkTransfer tok Nothing _ _ _ _ _ _ = False
+checkTransfer tok (Just vF) Nothing _ _ _ _ _ = False
+checkTransfer tok (Just vF) (Just vT) from to val lab ctx = geq val 0 && geq vF val && from /= to &&
+                         newDatum ctx == (tok , insert from (vF - val) (insert to (vT + val) lab))
+
+
+checkTokenBurned : AssetClass -> ScriptContext -> Bool
+checkTokenBurned tok ctx = mint ctx == -1
+
 {-
 checkPayment : PubKeyHash -> Value -> ScriptContext -> Bool
 checkPayment pkh v ctx = pkh == payTo ctx && v == payAmt ctx-}
@@ -114,38 +142,81 @@ checkPayment pkh v ctx = pkh == payTo ctx && v == payAmt ctx-}
 {-# COMPILE AGDA2HS checkTransfer #-}
 --{-# COMPILE AGDA2HS checkPayment #-}
 
-maybeAdd : Maybe Value -> Value -> Maybe Value
-maybeAdd Nothing v = Nothing
-maybeAdd (Just x) v = Just (x + v)
+checkTokenIn : AssetClass -> ScriptContext -> Bool
+checkTokenIn tok ctx = hasTokenIn ctx
 
-maybeSub : Maybe Value -> Value -> Maybe Value
-maybeSub Nothing v = Nothing
-maybeSub (Just x) v = Just (x - v)
+checkTokenOut : AssetClass -> ScriptContext -> Bool
+checkTokenOut tok ctx = hasTokenOut ctx
 
 continuing : ScriptContext -> Bool
 continuing ctx = continues ctx
 
-agdaValidator : Label -> Input -> ScriptContext -> Bool
-agdaValidator lab inp ctx = continuing ctx && (case inp of λ where
+agdaValidator : Datum -> Redeemer -> ScriptContext -> Bool
+agdaValidator (tok , lab) inp ctx = checkTokenIn tok ctx && (case inp of λ where
 
-    (Open pkh) -> checkSigned pkh ctx && not (checkMembership (lookup pkh lab)) &&
-                  newLabel ctx == Just (insert pkh 0 lab) && newValue ctx == oldValue ctx
+    (Open pkh) -> checkTokenOut tok ctx && continuing ctx && checkSigned pkh ctx &&
+                  not (checkMembership (lookup pkh lab)) &&
+                  newDatum ctx == (tok , insert pkh 0 lab) && newValue ctx == oldValue ctx
 
-    (Close pkh) -> checkSigned pkh ctx && checkEmpty (lookup pkh lab) &&
-                   newLabel ctx == Just (delete pkh lab) && newValue ctx == oldValue ctx
+    (Close pkh) -> checkTokenOut tok ctx && continuing ctx && checkSigned pkh ctx && checkEmpty (lookup pkh lab) &&
+                   newDatum ctx == (tok , delete pkh lab) && newValue ctx == oldValue ctx
 
-    (Withdraw pkh val) -> checkSigned pkh ctx && checkWithdraw (lookup pkh lab) pkh val lab ctx &&
-                          newValue ctx == maybeSub (oldValue ctx) val
+    (Withdraw pkh val) -> checkTokenOut tok ctx && continuing ctx && checkSigned pkh ctx &&
+                          checkWithdraw tok (lookup pkh lab) pkh val lab ctx &&
+                          newValue ctx + val == oldValue ctx
 
-    (Deposit pkh val) -> checkSigned pkh ctx && checkDeposit (lookup pkh lab) pkh val lab ctx &&
-                         newValue ctx == maybeAdd (oldValue ctx) val
+    (Deposit pkh val) -> checkTokenOut tok ctx && continuing ctx && checkSigned pkh ctx &&
+                         checkDeposit tok (lookup pkh lab) pkh val lab ctx &&
+                         newValue ctx == oldValue ctx + val
 
-    (Transfer from to val) -> checkSigned from ctx &&
-                              checkTransfer (lookup from lab) (lookup to lab) from to val lab ctx &&
-                              newValue ctx == oldValue ctx )
+    (Transfer from to val) -> checkTokenOut tok ctx && continuing ctx && checkSigned from ctx &&
+                              checkTransfer tok (lookup from lab) (lookup to lab) from to val lab ctx &&
+                              newValue ctx == oldValue ctx 
+
+    Stop -> checkTokenBurned tok ctx && not (checkTokenOut tok ctx) && not (continuing ctx) && lab == [] )
 
 {-# COMPILE AGDA2HS agdaValidator #-}
 
---use function composition?
 
+getMintedAmount : ScriptContext -> Integer
+getMintedAmount ctx = mint ctx 
+
+consumes : TxOutRef -> ScriptContext -> Bool
+consumes oref ctx = oref == inputRef ctx
+
+ownAssetClass : ScriptContext -> AssetClass
+ownAssetClass ctx = tokAssetClass ctx
+
+checkDatum : Address -> ScriptContext -> Bool
+checkDatum addr ctx = case (newDatum ctx) of λ where
+  (tok , map) -> ownAssetClass ctx == tok && map == []
+
+checkValue : Address -> ScriptContext -> Bool
+checkValue addr ctx = newValue ctx == 0 && hasTokenOut ctx
+
+isInitial : Address -> TxOutRef -> ScriptContext -> Bool
+isInitial addr oref ctx = consumes oref ctx &&
+                          checkDatum addr ctx &&
+                          checkValue addr ctx
+
+continuingAddr : Address -> ScriptContext -> Bool
+continuingAddr addr ctx = continues ctx
+
+{-# COMPILE AGDA2HS consumes #-}
+{-# COMPILE AGDA2HS checkDatum #-}
+{-# COMPILE AGDA2HS checkValue #-}
+{-# COMPILE AGDA2HS isInitial #-}
+{-# COMPILE AGDA2HS continuingAddr #-}
+{-# COMPILE AGDA2HS getMintedAmount #-}
+
+agdaPolicy : Address -> TxOutRef -> ⊤ -> ScriptContext -> Bool
+agdaPolicy addr oref _ ctx =
+  if      amt == 1  then continuingAddr addr ctx &&
+                         isInitial addr oref ctx 
+  else if amt == -1 then not (continuingAddr addr ctx)
+  else False
+  where
+    amt = getMintedAmount ctx
+
+{-# COMPILE AGDA2HS agdaPolicy #-}
 

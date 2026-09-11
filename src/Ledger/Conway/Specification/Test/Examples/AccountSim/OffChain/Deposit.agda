@@ -7,7 +7,8 @@ open import Ledger.Conway.Specification.Test.Prelude AccountSimData
 open import Ledger.Conway.Specification.Test.SymbolicData AccountSimData
 open import Ledger.Conway.Specification.Test.LedgerImplementation SData SData
 open import Ledger.Conway.Specification.Transaction using (TransactionStructure)
-open TransactionStructure SVTransactionStructure
+open TransactionStructure SVTransactionStructure renaming (Datum to SCDatum) hiding (Redeemer)
+
 open import Ledger.Conway.Specification.Test.AbstractImplementation SData SData valContext
 open import Ledger.Conway.Specification.Test.Lib SData SData valContext
 open import Ledger.Conway.Specification.Script.Validation SVTransactionStructure SVAbstractFunctions
@@ -26,15 +27,15 @@ import Agda.Builtin.Nat renaming (_+_ to _plus_)
 module Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Deposit where
 
 
-scriptDTxOut : Label → TxOut → (w : ℕ) → (v : Value) → TxOut
+scriptDTxOut : Datum → TxOut → (w : ℕ) → (v : Value) → TxOut
 scriptDTxOut (Always l) (fst , txValue , snd) w v = (fst , (_+_ {{addValue}} txValue v) , (just (inj₁ (inj₁ (inj₁ (Always (insert' w (_+_ {{addValue}} val v) l)))))) , nothing)
   where
     val = getVal (Always l) w
 
---makeDepositTxOut : Label → (scriptIx : ℕ) → TxOut → (w v : ℕ) → List (ℕ × TxOut)
+--makeDepositTxOut : Datum → (scriptIx : ℕ) → TxOut → (w v : ℕ) → List (ℕ × TxOut)
 --makeDepositTxOut (Always l) ix (fst , txValue , snd) w v = (ix , (fst , txValue , (just (inj₁ (inj₁ (inj₁ {!!})))) , nothing)) ∷ []
 
-makeDepositTxOut : Label → (scriptIx : ℕ) → TxOut → (w : ℕ) → (v : Value) → List (ℕ × TxOut)
+makeDepositTxOut : Datum → (scriptIx : ℕ) → TxOut → (w : ℕ) → (v : Value) → List (ℕ × TxOut)
 makeDepositTxOut (Always l) ix txo w v =
             (ix , scriptDTxOut (Always l) txo w v)
             ∷ []
@@ -126,6 +127,6 @@ makeDepositTx id state script@(sh , _) w v =
                 txAD = nothing }
                 ))
             nothing
-            (getLabel scOut)})
+            (getDatum scOut)})
           nothing
           (getScriptUTxO sh (UTxOState.utxo state))

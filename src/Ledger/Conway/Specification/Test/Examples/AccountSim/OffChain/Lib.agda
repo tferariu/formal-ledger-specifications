@@ -7,7 +7,7 @@ open import Ledger.Conway.Specification.Test.Prelude AccountSimData
 open import Ledger.Conway.Specification.Test.SymbolicData AccountSimData
 open import Ledger.Conway.Specification.Test.LedgerImplementation SData SData
 open import Ledger.Conway.Specification.Transaction using (TransactionStructure)
-open TransactionStructure SVTransactionStructure
+open TransactionStructure SVTransactionStructure renaming (Datum to SCDatum) hiding (Redeemer)
 open import Ledger.Conway.Specification.Test.AbstractImplementation SData SData valContext
 open import Ledger.Conway.Specification.Test.Lib SData SData valContext
 open import Ledger.Conway.Specification.Script.Validation SVTransactionStructure SVAbstractFunctions
@@ -78,12 +78,12 @@ succeedTxOut' = inj₁ (record { net = 0 ;
                            , {!!} , just (inj₁ (inj₁ (inj₁ (Always [])))) , nothing
 -- 700000000000 -}
 
-getLabel : TxOut → Maybe Label
-getLabel (fst , fst₁ , just (inj₁ (inj₁ (inj₁ x))) , snd) = just x
-getLabel (fst , fst₁ , just (inj₁ (inj₁ (inj₂ y))) , snd) = nothing
-getLabel (fst , fst₁ , just (inj₁ (inj₂ y)) , snd) = nothing
-getLabel (fst , fst₁ , just (inj₂ y) , snd) = nothing
-getLabel (fst , fst₁ , nothing , snd) = nothing
+getDatum : TxOut → Maybe Datum
+getDatum (fst , fst₁ , just (inj₁ (inj₁ (inj₁ x))) , snd) = just x
+getDatum (fst , fst₁ , just (inj₁ (inj₁ (inj₂ y))) , snd) = nothing
+getDatum (fst , fst₁ , just (inj₁ (inj₂ y)) , snd) = nothing
+getDatum (fst , fst₁ , just (inj₂ y) , snd) = nothing
+getDatum (fst , fst₁ , nothing , snd) = nothing
 
 
 
@@ -107,7 +107,7 @@ makeFeePaymentTxOut ((txin , (fst , txValue , snd)) ∷ utxos) v = (proj₂ txin
 getTxId : List (TxIn × TxOut) → ℕ
 getTxId xs = maybe (λ x → proj₁ (proj₁ x)) 0 (head xs)
 
-getVal : Label -> ℕ -> Value
+getVal : Datum -> ℕ -> Value
 getVal (Always l) w with lookup' w l
 ...| nothing = emptyValue
 ...| just v = v

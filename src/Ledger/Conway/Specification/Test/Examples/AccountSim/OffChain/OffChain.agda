@@ -8,4 +8,4 @@ open import Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Open p
 open import Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Deposit public
 open import Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Withdraw public
 open import Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Transfer public
-open import Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Cleanup public
+open import Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Stop public

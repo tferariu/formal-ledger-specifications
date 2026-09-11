@@ -1,4 +1,4 @@
-{-# OPTIONS --erased-matches #-}
+{-# OPTIONS --safe #-}
 
 open import Ledger.Prelude hiding (fromList; ε); open Computational
 open import Ledger.Conway.Specification.Test.Examples.AccountSim.Datum
@@ -21,34 +21,42 @@ open import Ledger.Conway.Specification.Utxo.Properties SVTransactionStructure S
 open import Data.List using (filter)
 open import Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Lib
 
+module Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Stop where
 
-module Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Withdraw where
 
--- TODO: Add error handling
+makeStopTx : (id : ℕ) → UTxOState → PlutusScript → (w : ℕ) → Maybe Tx
+makeStopTx id state script@(sh , _) w = 
+  let
+    wutxo = getWalletUTxO w (UTxOState.utxo state)
+  in
+    maybe (λ { (scIn , (fst , txValue , snd)) →
+    just (
+          record { body = record defaultTxBody
+                         { txins = Ledger.Prelude.fromList ((scIn ∷ []) ++ (map proj₁ wutxo))
+                         ; txouts = fromListIx (makeFeeUnPaymentTxOut wutxo txValue)
+                         ; txid = id
+                         ; collateral = Ledger.Prelude.fromList (map proj₁ wutxo)
+                         ; reqSigHash = Ledger.Prelude.fromList (w ∷ [])
+                         } ;
+                wits = record { vkSigs = fromListᵐ ((w , (_+_ {{addNat}} (getTxId wutxo) w) ) ∷ []) ; --(_+_ {{addValue}} (getTxId wutxo) w)
+                                -- signature now is first number + txId ≡ second number
+                                -- first number is needs to be the id for the script
+                                scripts = Ledger.Prelude.fromList ((inj₂ script) ∷ []) ;
+                                txdats = ∅ ; -- fromListᵐ ((inj₁ (inj₁ Holding) , inj₁ (inj₁ Holding)) ∷ []) ;
+                                txrdmrs = fromListᵐ (((Spend , (proj₂ scIn)) ,
+                                                      inj₁ (inj₂ Stop) , --(Add w) 
+                                                      ((getTxId wutxo) , w)) ∷ []) } ;
+                txsize = 10 ;
+                isValid = true ;
+                txAD = nothing }
+                )
+            })
+          nothing
+          (getScriptUTxO sh (UTxOState.utxo state))
 
 {-
-payScriptTxOut : TxOut → (v : Value) → TxOut
-payScriptTxOut (fst , txValue , snd) v = fst , txValue - v , just (inj₁ (inj₁ (inj₁ Holding))) , nothing
--}
-
-scriptTxOut : Label → TxOut → (w : ℕ) → (v : Value) → TxOut
-scriptTxOut (Always l) (fst , txValue , snd) w v = (fst , txValue - v , (just (inj₁ (inj₁ (inj₁ (Always (insert' w (val - v) l)))))) , nothing)
-  where
-    val = getVal (Always l) w
-
-
-makeWithdrawTxOut : Label → (scriptIx : ℕ) → TxOut → (w : ℕ) → (v : Value) → List (ℕ × TxOut)
-makeWithdrawTxOut (Always l) ix txo w v =
-            (ix , scriptTxOut (Always l) txo w v) ∷ []
-
-{-
-            ∷
-             (10 , ((inj₁ (record { net = tt ; pay = inj₁ w ; stake = inj₁ w })) ,
-              (v , nothing , nothing)))
--}
-
-makeWithdrawTx : (id : ℕ) → UTxOState → PlutusScript → (w : ℕ) → (v : Value) → Maybe Tx
-makeWithdrawTx id state script@(sh , _) w v  =
+makeStopTx : (id : ℕ) → UTxOState → PlutusScript → (w : ℕ) → Maybe Tx
+makeStopTx id state script@(sh , _) w =
   let
     wutxo = getWalletUTxO w (UTxOState.utxo state)
   in
@@ -56,10 +64,10 @@ makeWithdrawTx id state script@(sh , _) w v  =
     just (
           record { body = record defaultTxBody
                          { txins = Ledger.Prelude.fromList ((scIn ∷ []) ++ (map proj₁ wutxo))
-                         ; txouts = fromListIx (makeFeeUnPaymentTxOut wutxo v ++ makeWithdrawTxOut label (proj₂ scIn) scOut w v )
+                         ; txouts = fromListIx (makeFeeUnPaymentTxOut wutxo (extract scOut) ) -- ++ makeOpenTxOut label (proj₂ scIn) w scOut )
                          ; txid = id
                          ; collateral = Ledger.Prelude.fromList (map proj₁ wutxo)
-                         ; reqSigHash = Ledger.Prelude.fromList (w ∷ [])
+                         ; reqSigHash = Ledger.Prelude.fromList (w ∷ []) 
                          } ;
                 wits = record { vkSigs = fromListᵐ ((w , (_+_ {{addNat}} (getTxId wutxo) w)) ∷ []) ;
                                 -- signature now is first number + txId ≡ second number
@@ -67,9 +75,7 @@ makeWithdrawTx id state script@(sh , _) w v  =
                                 scripts = Ledger.Prelude.fromList ((inj₂ script) ∷ []) ;
                                 txdats = ∅ ; -- fromListᵐ ((inj₁ (inj₁ Holding) , inj₁ (inj₁ Holding)) ∷ []) ;
                                 txrdmrs = fromListᵐ (((Spend , (proj₂ scIn)) ,
-                                                      inj₁ (inj₂ (Withdraw w v)) , -- End Slot (Propose v -- amount
-                                                                       --   tw -- wallet pkh
-                                                                       --   d)
+                                                      inj₁ (inj₂ Stop) , --(Add w) 
                                                       ((getTxId wutxo) , w)) ∷ []) } ;
                 txsize = 10 ;
                 isValid = true ;
@@ -78,4 +84,5 @@ makeWithdrawTx id state script@(sh , _) w v  =
             nothing
             (getLabel scOut)})
           nothing
-          (getScriptUTxO sh (UTxOState.utxo state))
+          (getScriptUTxO sh (UTxOState.utxo state))-}
+

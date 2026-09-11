@@ -25,7 +25,7 @@ instance
 
 open import Ledger.Conway.Specification.Test.LedgerImplementation SData SData
 open import Ledger.Conway.Specification.Transaction using (TransactionStructure)
-open TransactionStructure SVTransactionStructure
+open TransactionStructure SVTransactionStructure renaming (Datum to SCDatum) hiding (Redeemer)
 open import Ledger.Conway.Specification.Test.AbstractImplementation SData SData valContext
 open import Ledger.Conway.Specification.Test.Lib SData SData valContext
 open import Ledger.Conway.Specification.Script.Validation SVTransactionStructure SVAbstractFunctions
@@ -37,9 +37,6 @@ open EpochStructure SVEpochStructure
 open Implementation
 open import Ledger.Conway.Specification.Utxo.Properties SVTransactionStructure SVAbstractFunctions
 open import Ledger.Conway.Specification.Utxow.Properties SVTransactionStructure SVAbstractFunctions
-
---Datum = Label
---Redeemer = Input
 
 
 emptyValue : Value
@@ -65,22 +62,17 @@ subVal : Value -> Value -> Value
 subVal v1 v2 = v1 - v2
 
 instance ValueSub : HasSubtract Value Value
-         ValueSub = record { _-_ = λ x y → subVal x y } --subVal
+         ValueSub = record { _-_ = λ x y → subVal x y } 
 
-{-
-instance AddNat : HasAdd ℕ
-         AddNat = record { _+_ = N._+_ }
--}
 
--- Make this get all output datums
-getInlineOutputDatum : STxOut → List AccountSimData → Maybe Datum
+getInlineOutputDatum : STxOut → List AccountSimData → Maybe SCDatum
 getInlineOutputDatum (a , b , just (inj₁ (inj₁ x))) dats = just (inj₁ (inj₁ x))
 getInlineOutputDatum (a , b , just (inj₁ (inj₂ y))) dats = nothing
 getInlineOutputDatum (a , b , just (inj₂ y)) dats = nothing
 getInlineOutputDatum (a , b , nothing) dats = nothing
 
-newLabel : ScriptContext -> Maybe Label
-newLabel (record { realizedInputs = realizedInputs ; txouts = txouts ; fee = fee ; mint = mint ; txwdrls = txwdrls ; txvldt = txvldt ; vkey = vkey ; txdats = txdats ; txid = txid } , snd) with
+newDatum : ScriptContext -> Maybe Datum
+newDatum (record { realizedInputs = realizedInputs ; txouts = txouts ; fee = fee ; mint = mint ; txwdrls = txwdrls ; txvldt = txvldt ; vkey = vkey ; txdats = txdats ; txid = txid } , snd) with
   mapMaybe (λ x → getInlineOutputDatum x txdats) (map proj₂ txouts)
 ... | [] = nothing
 ... | inj₁ (inj₁ x) ∷ [] = just x
@@ -147,16 +139,8 @@ oldValue sc@(txinfo , sp) with getScriptCredential sc
 ... | just sh = just (totalIns sc sh)
 
 
-{-
-compareScriptValues : {ℓ : Level}{r : REL ℕ ℕ ℓ} → Decidable r → Maybe Value → Maybe Value → Bool
-compareScriptValues r (just ov) (just nv) = {!!} --⌊ r ov nv ⌋
-compareScriptValues r _ _ = false
--}
-
 open import Relation.Nullary.Decidable
 
--- I think the signatories should just contain the signature
--- The agda implementation has  sig == signature ctx
 checkSigned : PubKeyHash → ScriptContext → Bool
 checkSigned ph (txinfo , _) = ⌊ (ph ∈? (STxInfo.vkey txinfo)) ⌋
 
@@ -171,20 +155,6 @@ expired slot (txinfo , _) = maybe (λ deadline →  ⌊ slot >? deadline ⌋)
                                      false
                                      (proj₂ (STxInfo.txvldt txinfo))
 
-
-
-{-
-_<_ : Value -> Value -> Bool
-a < b = ?
--}
-
-{-
-newLabel' : ScriptContext -> Maybe Label
-newLabel' (record { realizedInputs = realizedInputs ; txouts = txouts ; fee = fee ; mint = mint ; txwdrls = txwdrls ; txvldt = txvldt ; vkey = vkey ; txdats = txdats ; txid = txid } , snd) with
-  mapMaybe (λ x → getInlineOutputDatum x txdats) (map proj₂ txouts)
-... | [] = nothing
-... | inj₁ (inj₁ x) ∷ [] = just x
-... | _ = nothing-}
 
 
 
@@ -212,28 +182,27 @@ lookup' x ((x₁ , y) ∷ xs) = if x == x₁ then just y else lookup' x xs
 
 
 
-checkWithdraw : Maybe Value -> ℕ -> Value -> Label -> ScriptContext -> Bool
+checkWithdraw : Maybe Value -> ℕ -> Value -> Datum -> ScriptContext -> Bool
 checkWithdraw nothing _ _ _ _ = false
-checkWithdraw (just v) pkh val (Always lab) ctx = geq val emptyValue && geq v val && (newLabel ctx == just (Always (insert' pkh (v - val) lab))) --(v - val)
+checkWithdraw (just v) pkh val (Always lab) ctx = geq val emptyValue && geq v val && (newDatum ctx == just (Always (insert' pkh (v - val) lab))) --(v - val)
 
-checkDeposit : Maybe  Value -> ℕ -> Value ->  Label -> ScriptContext -> Bool
+checkDeposit : Maybe  Value -> ℕ -> Value ->  Datum -> ScriptContext -> Bool
 checkDeposit nothing _ _ _ _ = false
-checkDeposit (just v) pkh val (Always lab) ctx = geq val emptyValue && (newLabel ctx == just ( Always (insert' pkh (_+_ {{addValue}} v val) lab)))
+checkDeposit (just v) pkh val (Always lab) ctx = geq val emptyValue && (newDatum ctx == just ( Always (insert' pkh (_+_ {{addValue}} v val) lab)))
 
-checkTransfer : Maybe Value -> Maybe Value -> ℕ -> ℕ -> Value -> Label -> ScriptContext -> Bool
+checkTransfer : Maybe Value -> Maybe Value -> ℕ -> ℕ -> Value -> Datum -> ScriptContext -> Bool
 checkTransfer nothing _ _ _ _ _ _ = false
 checkTransfer (just vF) nothing _ _ _ _ _ = false
-checkTransfer (just vF) (just vT) from to val (Always lab) ctx = geq val emptyValue && geq vF val && (from ≠ to) && (newLabel ctx == just (Always (insert' from (vF - val) (insert' to (_+_ {{addValue}} vT val) lab))))
+checkTransfer (just vF) (just vT) from to val (Always lab) ctx = geq val emptyValue && geq vF val && (from ≠ to) && (newDatum ctx == just (Always (insert' from (vF - val) (insert' to (_+_ {{addValue}} vT val) lab))))
 
-agdaValidator : Label -> Input -> ScriptContext -> Bool
-agdaValidator (Always lab) inp ctx = -- checkTokenIn tok ctx && checkTokenOut tok ctx && newToken ctx == tok &&
-                                    (case inp of λ where
+agdaValidator : Datum -> Redeemer -> ScriptContext -> Bool
+agdaValidator (Always lab) inp ctx = (case inp of λ where
 
     (Open pkh) -> continuing ctx && (checkSigned pkh ctx) && (not (checkMembership (lookup' pkh lab))) &&
-                  (newLabel ctx == just (Always (insert' pkh emptyValue lab))) && (newValue ctx == oldValue ctx)
+                  (newDatum ctx == just (Always (insert' pkh emptyValue lab))) && (newValue ctx == oldValue ctx)
 
     (Close pkh) -> continuing ctx && (checkSigned pkh ctx) && (checkEmpty (lookup' pkh lab)) &&
-                   (newLabel ctx == just (Always (delete' pkh lab))) && (newValue ctx == oldValue ctx)
+                   (newDatum ctx == just (Always (delete' pkh lab))) && (newValue ctx == oldValue ctx)
 
     (Withdraw pkh val) -> continuing ctx && (checkSigned pkh ctx) && (checkWithdraw (lookup' pkh lab) pkh val (Always lab) ctx) &&
                           ((maybeMap (_+_ {{addValue}} val) (newValue ctx)) == oldValue ctx )
@@ -245,67 +214,10 @@ agdaValidator (Always lab) inp ctx = -- checkTokenIn tok ctx && checkTokenOut to
                               checkTransfer (lookup' from lab) (lookup' to lab) from to val (Always lab) ctx &&
                               (newValue ctx == oldValue ctx) 
 
-    Cleanup -> not (continuing ctx) && (lab == [])  )
+    Stop -> not (continuing ctx) && (lab == [])  )
 
 
 accSimValidator : Maybe SData → Maybe SData → List SData → Bool
 accSimValidator (just (inj₁ (inj₁ x))) (just (inj₁ (inj₂ y))) (inj₂ y₁ ∷ []) =
   agdaValidator x y y₁
 accSimValidator _ _ _ = false
-
-{-
-multiSigValidator' : MultiSig → Label → Input → ScriptContext → Bool
-
-multiSigValidator' param Holding (Propose v pkh slot) ctx =
-  (oldValue ctx == newValue ctx) ∧
-  compareScriptValues _≟_ (oldValue ctx) (newValue ctx)
-  ∧ compareScriptValues _≥?_ (oldValue ctx) (just v)
-  ∧ ⌊ v ≥? 0 ⌋
-  ∧ (case (newLabel ctx) of λ where
-      nothing → false
-      (just Holding) → false
-      (just (Collecting v' pkh' slot' sigs')) →
-                                      (v == v')
-                                      ∧ (pkh == pkh')
-                                      ∧ (slot == slot')
-                                      ∧ (sigs' == []) )
-
-multiSigValidator' param Holding _ ctx = false
-
-multiSigValidator' param (Collecting _ _ _ _) (Propose _ _ _) ctx = false
-
-multiSigValidator' param (Collecting v pkh slot sigs) (Add sig) ctx = 
- compareScriptValues _≟_ (oldValue ctx) (newValue ctx) -- should this be equal or _≤_
-  ∧ checkSigned sig ctx
-  ∧ query sig (MultiSig.signatories param)
-  ∧ (case (newLabel ctx) of λ where
-      nothing → false
-      (just Holding) → false
-      (just (Collecting v' pkh' slot' sigs')) →
-        (v == v')
-        ∧ (pkh == pkh')
-        ∧ (slot == slot')
-        ∧ (sigs' == sig ∷ sigs)) -- Make this an order agnostic comparison?
-
-multiSigValidator' param (Collecting v pkh slot sigs) Pay ctx =
- (length sigs) ≥ᵇ MultiSig.minNumSignatures param
-   ∧ (case (newLabel ctx) of λ where
-      nothing → false
-      (just Holding) → checkPayment pkh v ctx
-                       ∧ compareScriptValues _≟_ (oldValue ctx) (maybeMap (_+_ {{addValue}} v) (newValue ctx))
-
-      (just (Collecting _ _ _ _)) → false) 
-
-multiSigValidator' param (Collecting v pkh slot sigs) Cancel ctx =
-  compareScriptValues _≟_ (oldValue ctx) (newValue ctx)
-  ∧ (case (newLabel ctx) of λ where
-      nothing → false
-      (just Holding) → expired slot ctx
-      (just (Collecting _ _ _ _)) → false)
-
-
-multiSigValidator : MultiSig → Maybe SData → Maybe SData → List SData → Bool
-multiSigValidator m (just (inj₁ (inj₁ x))) (just (inj₁ (inj₂ y))) (inj₂ y₁ ∷ []) =
-  multiSigValidator' m x y y₁
-multiSigValidator _ _ _ _ = false
--}

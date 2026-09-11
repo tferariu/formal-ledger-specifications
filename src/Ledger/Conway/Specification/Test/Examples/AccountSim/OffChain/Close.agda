@@ -7,7 +7,8 @@ open import Ledger.Conway.Specification.Test.Prelude AccountSimData
 open import Ledger.Conway.Specification.Test.SymbolicData AccountSimData
 open import Ledger.Conway.Specification.Test.LedgerImplementation SData SData
 open import Ledger.Conway.Specification.Transaction using (TransactionStructure)
-open TransactionStructure SVTransactionStructure
+open TransactionStructure SVTransactionStructure renaming (Datum to SCDatum) hiding (Redeemer)
+
 open import Ledger.Conway.Specification.Test.AbstractImplementation SData SData valContext
 open import Ledger.Conway.Specification.Test.Lib SData SData valContext
 open import Ledger.Conway.Specification.Script.Validation SVTransactionStructure SVAbstractFunctions
@@ -28,7 +29,7 @@ module Ledger.Conway.Specification.Test.Examples.AccountSim.OffChain.Close where
 -- transaction not failing vkSigs
 -- txinfo only gets reqSigHash
 
-makeCloseTxOut : Label → (scriptIx w : ℕ) → TxOut → List (ℕ × TxOut)
+makeCloseTxOut : Datum → (scriptIx w : ℕ) → TxOut → List (ℕ × TxOut)
 makeCloseTxOut (Always l) ix w (fst , fst' , snd) =
   (ix , (fst , fst' ,  just (inj₁ (inj₁ (inj₁ (Always (delete' w l))))) , nothing)) ∷ [] --(Collecting vl pkh d (w ∷ sigs))
 {-makeAddSigTxOut Holding ix w txo = []
@@ -62,7 +63,7 @@ makeCloseTx id state script@(sh , _) w =
                 txAD = nothing }
                 ))
             nothing
-            (getLabel scOut)})
+            (getDatum scOut)})
           nothing
           (getScriptUTxO sh (UTxOState.utxo state))
 

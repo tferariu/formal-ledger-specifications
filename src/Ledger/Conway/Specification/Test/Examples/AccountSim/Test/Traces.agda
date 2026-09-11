@@ -7,7 +7,7 @@ open import Ledger.Conway.Specification.Test.Prelude AccountSimData
 open import Ledger.Conway.Specification.Test.SymbolicData AccountSimData
 open import Ledger.Conway.Specification.Test.LedgerImplementation SData SData
 open import Ledger.Conway.Specification.Transaction using (TransactionStructure)
-open TransactionStructure SVTransactionStructure
+open TransactionStructure SVTransactionStructure renaming (Datum to SCDatum) hiding (Redeemer)
 open import Ledger.Conway.Specification.Test.AbstractImplementation SData SData valContext
 open import Ledger.Conway.Specification.Test.Lib SData SData valContext
 open import Ledger.Conway.Specification.Script.Validation SVTransactionStructure SVAbstractFunctions
@@ -58,7 +58,7 @@ data Tx' : Set where
     withdraw   : ℕ → Value → Tx'
     deposit    : ℕ -> Value -> Tx'
     transfer   : ℕ -> ℕ -> Value -> Tx'
-    cleanup    : ℕ -> Tx'
+    stop       : ℕ -> Tx'
 
 
 makeTx : UTxOState → PlutusScript → Tx' → (id : ℕ) → Maybe Tx
@@ -68,7 +68,7 @@ makeTx s script (close w) id = makeCloseTx id s script w
 makeTx s script (withdraw w v) id = makeWithdrawTx id s script w v
 makeTx s script (deposit w v) id = makeDepositTx id s script w v
 makeTx s script (transfer from to v) id = makeTransferTx id s script from to v
-makeTx s script (cleanup w) id = makeCleanupTx id s script w
+makeTx s script (stop w) id = makeStopTx id s script w
 {-
 makeTx s script (openContract w v) id = just (openTx id w v 999 script)
 makeTx s script (addSig w) id = makeAddSigTx id s script w
@@ -135,7 +135,7 @@ validTrace3 : List Tx'
 validTrace3 = start 5 (adaValueOf 8000000000)
               ∷ openn 2
               ∷ close 2
-              ∷ cleanup 5
+              ∷ stop 5
               ∷ []
 
 

@@ -27,8 +27,8 @@ indexedRdmrs : Tx → ScriptPurpose → Maybe (Redeemer × ExUnits)
 indexedRdmrs tx sp = maybe (λ x → lookupᵐ? txrdmrs x) nothing (rdptr body sp)
   where open Tx tx; open TxWitnesses wits
 
-getDatum : Tx → UTxO → ScriptPurpose → Maybe Datum
-getDatum tx utxo (Spend txin) =
+getSCDatum : Tx → UTxO → ScriptPurpose → Maybe Datum
+getSCDatum tx utxo (Spend txin) =
   do (_ , _ , just d , _) ← lookupᵐ? utxo txin
                           where
                             (_ , _ , nothing , _) → nothing
@@ -37,7 +37,7 @@ getDatum tx utxo (Spend txin) =
        (inj₂ h) → lookupᵐ? m h
      where
        m = setToMap (mapˢ < hash , id > (TxWitnesses.txdats (Tx.wits tx)))
-getDatum tx utxo _ = nothing
+getSCDatum tx utxo _ = nothing
 
 txInfo : Language → PParams
                   → UTxO
@@ -99,7 +99,7 @@ opaque
         do s ← lookupScriptHash sh tx utxo
            p2s ← toP2Script s
            (rdmr , exunits) ← indexedRdmrs tx sp
-           let data'     = maybe [_] [] (getDatum tx utxo sp) ++ rdmr ∷ [ valContext (txInfo (language p2s) pp utxo tx) sp ]
+           let data'     = maybe [_] [] (getSCDatum tx utxo sp) ++ rdmr ∷ [ valContext (txInfo (language p2s) pp utxo tx) sp ]
                costModel = PParams.costmdls pp
            just (p2s , data' , exunits , costModel)
 

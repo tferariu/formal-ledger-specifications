@@ -2,9 +2,9 @@
 
 open import Ledger.Conway.Specification.Test.Examples.AccountSim.Validator
 open import Ledger.Conway.Specification.Test.Examples.AccountSim.Datum
-import Ledger.Conway.Specification.Test.Examples.AccountSim.Agda2hs.AccountSimOld as Abstract
+import Ledger.Conway.Specification.Test.Examples.AccountSim.Agda2hs.AccountSim as Abstract
 import Haskell.Prelude as H
-open import Ledger.Conway.Specification.Test.Examples.AccountSim.Agda2hs.AccountSimProofsOld
+open import Ledger.Conway.Specification.Test.Examples.AccountSim.Agda2hs.AccountSimProofs
 open import Data.List.Properties
 import Data.Nat.Properties as NatProp
 open import Data.Maybe renaming (map to maybeMap)
@@ -47,7 +47,7 @@ n≠n+1 zero = refl
 n≠n+1 (suc v) = n≠n+1 v
 
 
-valueEquiv : ∀ {i : Input} {ctx : ScriptContext} {pkh pkh' v}
+valueEquiv : ∀ {i : Redeemer} {ctx : ScriptContext} {pkh pkh' v}
   → (i ≡ Open pkh) ⊎ (i ≡ Close pkh) ⊎ (i ≡ Transfer pkh pkh' v)
   → (newValue ctx == oldValue ctx) ≡ (Abstract.newValue (liftC i ctx) H.== Abstract.oldValue (liftC i ctx))
 valueEquiv {i} {ctx} (inj₁ refl) with (oldValue ctx) | (newValue ctx)
@@ -93,8 +93,8 @@ ignore : ∀ (b : Bool) -> (b H.&& false) ≡ false
 ignore false = refl
 ignore true = refl
 
-rewriteLabelO : ∀ {v i pkh l ctx} → (newLabel ctx == just (Always (insert' pkh v l))) ≡ ((Abstract.newDatum (liftC i ctx)) H.== (0 H., (Abstract.insert pkh (ℤ.pos v) (H.snd (liftL (Always l))))))
-rewriteLabelO {v} {i} {pkh} {l} {ctx} with (newLabel ctx)
+rewriteLabelO : ∀ {v i pkh l ctx} → (newDatum ctx == just (Always (insert' pkh v l))) ≡ ((Abstract.newDatum (liftC i ctx)) H.== (0 H., (Abstract.insert pkh (ℤ.pos v) (H.snd (liftL (Always l))))))
+rewriteLabelO {v} {i} {pkh} {l} {ctx} with (newDatum ctx)
 rewriteLabelO {v} {i} {pkh} {l} {ctx} | just nL with (nL ≟ (Always (insert' pkh v l)))
 rewriteLabelO {v} {i} {pkh} {l} {ctx} | just nL | no ¬a with ((H.snd (liftL nL)) H.== (Abstract.insert pkh (ℤ.pos v) (auxL l))) in eq
 rewriteLabelO {v} {i} {pkh} {l} {ctx} | just nL | no ¬a | false rewrite ignore (liftL nL .H.fst H.== 0) = refl
@@ -128,8 +128,8 @@ delete≡ {pkh} {(y , z) ∷ l} | yes a | false rewrite a | n=n y = ⊥-elim (ma
 rewriteDelete : ∀ {nL pkh l} -> ((auxL nL) H.== (Abstract.delete pkh (auxL l))) ≡ true -> (auxL nL) ≡ (auxL (delete' pkh l))
 rewriteDelete {nL} {pkh} {l} p rewrite delete≡ {pkh} {l} = ==lto≡ (auxL nL) (Abstract.delete pkh (auxL l)) p
 
-rewriteLabelC : ∀ {i pkh l ctx} → (newLabel ctx == just (Always (delete' pkh l))) ≡ ((Abstract.newDatum (liftC i ctx)) H.== (0 H., (Abstract.delete pkh  (H.snd (liftL (Always l))))))
-rewriteLabelC {i} {pkh} {l} {ctx} with (newLabel ctx)
+rewriteLabelC : ∀ {i pkh l ctx} → (newDatum ctx == just (Always (delete' pkh l))) ≡ ((Abstract.newDatum (liftC i ctx)) H.== (0 H., (Abstract.delete pkh  (H.snd (liftL (Always l))))))
+rewriteLabelC {i} {pkh} {l} {ctx} with (newDatum ctx)
 rewriteLabelC {i} {pkh} {l} {ctx} | nothing = refl
 rewriteLabelC {i} {pkh} {l} {ctx} | just nL with (nL ≟ (Always (delete' pkh l)))
 rewriteLabelC {i} {pkh} {l} {ctx} | just nL | no ¬a with (liftL nL .H.snd) H.== (Abstract.delete pkh (auxL l)) in eq
@@ -172,7 +172,7 @@ rewriteCheckWithdraw {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | no ¬a | true rewr
 rewriteCheckWithdraw {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | no ¬a | false = rewriteCheckWithdraw {pkh} {l} {l2} {v} {c}
 rewriteCheckWithdraw {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl rewrite n=n pkh | geq0 {v} | sym (rewriteGEQ {snd} {v}) with snd ≥? v
 rewriteCheckWithdraw {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | no ¬a = refl
-rewriteCheckWithdraw {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | yes a with newLabel c
+rewriteCheckWithdraw {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | yes a with newDatum c
 rewriteCheckWithdraw {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | yes a | nothing = refl
 rewriteCheckWithdraw {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | yes a | just (Always nL)
   rewrite rewriteMinus a with nL ≟ (insert' fst (snd ∸ v) l2)
@@ -201,7 +201,7 @@ rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} with (pkh ≟ fst)
 rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | no ¬a with pkh H.== fst in eq
 rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | no ¬a | false = rewriteCheckDeposit {pkh} {l} {l2} {v} {c}
 rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | no ¬a | true = ⊥-elim (¬a (==to≡ pkh fst eq))
-rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl rewrite n=n pkh | geq0 {v} with newLabel c
+rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl rewrite n=n pkh | geq0 {v} with newDatum c
 rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | nothing = refl
 rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | just (Always nL) with nL ≟ (insert' fst (snd +ℕ v) l2)
 rewriteCheckDeposit {pkh} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | just (Always nL) | no ¬a
@@ -229,7 +229,7 @@ rewrite≠ {p1} {p2} | no ¬a | false = refl
 rewrite≠ {p1} {p2} | no ¬a | true = ⊥-elim (¬a (==to≡ p1 p2 eq))
 rewrite≠ {p1} {p2} | yes refl rewrite n=n p1 = refl
 
-internalTransfer : ∀ {val vF vT from to lab ctx} -> (Abstract.geq (ℤ.pos val) (ℤ.pos 0) H.&& Abstract.geq (ℤ.pos vF) (ℤ.pos val) H.&& from H./= to H.&& Abstract.newDatum (liftC (Transfer from to val) ctx) H.== (0 H., (Abstract.insert from ((ℤ.pos vF) H.- (ℤ.pos val)) (Abstract.insert to ((ℤ.pos vT) H.+ (ℤ.pos val)) (H.snd (liftL (Always lab))))))) ≡ geq val emptyValue ∧ geq vF val ∧ (from ≠ to) ∧ (newLabel ctx == just (Always (insert' from (vF - val) (insert' to (_+_ vT val) lab))))
+internalTransfer : ∀ {val vF vT from to lab ctx} -> (Abstract.geq (ℤ.pos val) (ℤ.pos 0) H.&& Abstract.geq (ℤ.pos vF) (ℤ.pos val) H.&& from H./= to H.&& Abstract.newDatum (liftC (Transfer from to val) ctx) H.== (0 H., (Abstract.insert from ((ℤ.pos vF) H.- (ℤ.pos val)) (Abstract.insert to ((ℤ.pos vT) H.+ (ℤ.pos val)) (H.snd (liftL (Always lab))))))) ≡ geq val emptyValue ∧ geq vF val ∧ (from ≠ to) ∧ (newDatum ctx == just (Always (insert' from (vF - val) (insert' to (_+_ vT val) lab))))
 internalTransfer {val} {vF} {vT} {from} {to} {lab} {ctx} rewrite geq0 {val} | sym (rewriteGEQ {vF} {val}) with vF ≥? val
 internalTransfer {val} {vF} {vT} {from} {to} {lab} {ctx} | no ¬a = refl
 internalTransfer {val} {vF} {vT} {from} {to} {lab} {ctx} | yes a rewrite rewrite≠ {from} {to} with from ≟ to
@@ -294,7 +294,7 @@ rewriteCheckTransfer {from} {to} {(fst , snd) ∷ l} {l2} {v} {c} | yes refl | y
   rewrite geq0 {v} = ignoreBoth (Abstract.geq (ℤ.pos snd) (ℤ.pos v)) (geq snd v)
 
 
-prop : (l : Label) (i : Input) (c : ScriptContext) →
+prop : (l : Datum) (i : Redeemer) (c : ScriptContext) →
     f (liftL l) (liftI i) (liftC i c) ≡ g l i c
     
 prop (Always l) i@(Open pkh) c with (continuing c)
@@ -303,7 +303,7 @@ prop (Always l) i@(Open pkh) c | true with (checkSigned pkh c)
 prop (Always l) i@(Open pkh) c | true | false rewrite sym (n≠n+1 pkh) = refl
 prop (Always l) i@(Open pkh) c | true | true rewrite n=n pkh | rewriteMembership {pkh} {l} with lookup' pkh l
 prop (Always l) i@(Open pkh) c | true | true | just x = refl
-prop (Always l) i@(Open pkh) c | true | true | nothing rewrite sym (rewriteLabelO {0} {i} {pkh} {l} {c}) with (newLabel c == just (Always (insert' pkh 0 l)))
+prop (Always l) i@(Open pkh) c | true | true | nothing rewrite sym (rewriteLabelO {0} {i} {pkh} {l} {c}) with (newDatum c == just (Always (insert' pkh 0 l)))
 prop (Always l) i@(Open pkh) c | true | true | nothing | false = refl 
 prop (Always l) i@(Open pkh) c | true | true | nothing | true = sym (valueEquiv {i} {c} {pkh} {0} {0} (inj₁ refl))
 prop (Always l) i@(Close pkh) c with (continuing c)
@@ -313,7 +313,7 @@ prop (Always l) i@(Close pkh) c | true | false rewrite sym (n≠n+1 pkh) = refl
 prop (Always l) i@(Close pkh) c | true | true rewrite n=n pkh | rewriteEmpty {pkh} {l} with lookup' pkh l
 prop (Always l) i@(Close pkh) c | true | true | nothing = refl
 prop (Always l) i@(Close pkh) c | true | true | just (suc n) = refl
-prop (Always l) i@(Close pkh) c | true | true | just 0 rewrite sym (rewriteLabelC {i} {pkh} {l} {c}) with (newLabel c == just (Always (delete' pkh l)))
+prop (Always l) i@(Close pkh) c | true | true | just 0 rewrite sym (rewriteLabelC {i} {pkh} {l} {c}) with (newDatum c == just (Always (delete' pkh l)))
 prop (Always l) i@(Close pkh) c | true | true | just 0 | false = refl
 prop (Always l) i@(Close pkh) c | true | true | just 0 | true = sym (valueEquiv {i} {c} {pkh} {0} {0} (inj₂ (inj₁ refl)))
 prop (Always l) i@(Withdraw pkh v) c with (continuing c)
@@ -340,10 +340,10 @@ prop (Always l) i@(Transfer from to v) c | true | true rewrite n=n from | rewrit
   with checkTransfer (lookup' from l) (lookup' to l) from to v (Always l) c
 prop (Always l) i@(Transfer from to v) c | true | true | false = refl
 prop (Always l) i@(Transfer from to v) c | true | true | true = sym (valueEquiv {i} {c} {from} {to} {v} (inj₂ (inj₂ refl)))
-prop (Always l) Cleanup c with (continuing c)
-prop (Always l) Cleanup c | true = refl
-prop (Always []) Cleanup c | false = refl
-prop (Always (x ∷ l)) Cleanup c | false = refl
+prop (Always l) Stop c with (continuing c)
+prop (Always l) Stop c | true = refl
+prop (Always []) Stop c | false = refl
+prop (Always (x ∷ l)) Stop c | false = refl
 
 
 pf : f equiv g
